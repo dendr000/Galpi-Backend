@@ -8,6 +8,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
 import com.note.domain.Work;
 import com.note.repository.WorkRepository;
+import com.note.util.WorkSummary;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -26,6 +27,14 @@ public class WorkController {
         List<Work> works = workRepository.findAll();
         log.info("[WorkController] 총 {}건의 데이터 추출 완료 및 전송 진행", works.size());
         return new ResponseEntity<>(works, HttpStatus.OK);
+    }
+
+    // 1-1. 목록 화면용 가벼운 목록. description 은 META 줄만 남기고 본문은 뺀다(작품이 많아져도 응답이 작다).
+    // 본문이 필요하면 단건 조회(/{id})를 쓴다. 이 목록의 항목을 그대로 PUT 으로 되돌려 보내면 본문이 지워진다.
+    @GetMapping("/summary")
+    public ResponseEntity<?> getWorkSummaries() {
+        List<Work> light = workRepository.findAll().stream().map(WorkSummary::of).toList();
+        return new ResponseEntity<>(light, HttpStatus.OK);
     }
 
     // 2. 단일 작품의 상세 메타데이터를 조회합니다.
