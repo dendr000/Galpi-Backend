@@ -9,6 +9,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
 import com.note.domain.CharacterEntity;
 import com.note.repository.CharacterRepository;
+import com.note.snapshot.HistoryService;
+import com.note.snapshot.TargetType;
+import com.note.snapshot.TrashService;
 import lombok.extern.slf4j.Slf4j;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,6 +28,12 @@ public class CharacterController {
 
     @Autowired
     private CharacterRepository characterRepository;
+
+    @Autowired
+    private TrashService trashService;
+
+    @Autowired
+    private HistoryService historyService;
 
     // 1. 소속 작품 일련번호 조건에 부합하는 모든 캐릭터 카드 목록을 가져옵니다.
     @GetMapping
@@ -90,6 +99,7 @@ public class CharacterController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateCharacter(@PathVariable @NonNull Long id, @RequestBody @NonNull CharacterEntity character) {
         CharacterEntity charEntity = characterRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("수정 대상 인물 없음"));
+        historyService.beforeEdit(TargetType.CHARACTER, id, character.getDynamicProperties());
         log.info("[CharacterController] PUT /api/characters/{} - 인물 설정 카드 갱신 트래픽 수신", id);
         
         charEntity.setName(character.getName());
@@ -106,13 +116,13 @@ public class CharacterController {
         return new ResponseEntity<>(updatedChar, HttpStatus.OK);
     }
 
-    // 단일 캐릭터 데이터를 데이터베이스에서 영구 삭제합니다.
+    // 캐릭터를 휴지통으로 옮깁니다.
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteCharacter(@PathVariable @NonNull Long id) {
-        log.info("[CharacterController] 캐릭터 영구 삭제 요청 접수. 타겟 ID: {}", id);
+        log.info("[CharacterController] 캐릭터 삭제 요청 접수. 타겟 ID: {}", id);
         
         try {
-            characterRepository.deleteById(id); 
+            trashService.delete(TargetType.CHARACTER, id);
             log.info("[CharacterController] 데이터베이스 캐릭터 삭제 완료. ID: {}", id);
             return new ResponseEntity<>(HttpStatus.OK);
         } catch (Exception e) {

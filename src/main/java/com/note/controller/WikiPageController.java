@@ -2,6 +2,9 @@ package com.note.controller;
 
 import com.note.domain.WikiPage;
 import com.note.repository.WikiPageRepository;
+import com.note.snapshot.HistoryService;
+import com.note.snapshot.TargetType;
+import com.note.snapshot.TrashService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,12 @@ public class WikiPageController {
 
     @Autowired
     private WikiPageRepository wikiPageRepository;
+
+    @Autowired
+    private TrashService trashService;
+
+    @Autowired
+    private HistoryService historyService;
 
     // 1. 특정 작품의 최상위 문서 목록 조회
     @GetMapping("/roots/{workId}")
@@ -59,6 +68,7 @@ public class WikiPageController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updatePage(@PathVariable @NonNull Long id, @RequestBody @NonNull WikiPage wikiPage) {
         return wikiPageRepository.findById(id).map(existing -> {
+            historyService.beforeEdit(TargetType.PAGE, id, wikiPage.getContent());
             existing.setTitle(wikiPage.getTitle());
             existing.setContent(wikiPage.getContent());
             existing.setOrderNum(wikiPage.getOrderNum() != null ? wikiPage.getOrderNum() : existing.getOrderNum());
@@ -68,11 +78,10 @@ public class WikiPageController {
         }).orElseGet(() -> new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
-    // 6. 문서 영구 삭제
+    // 6. 문서를 아래에 딸린 문서와 함께 휴지통으로 이동
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deletePage(@PathVariable @NonNull Long id) {
-        // 주의: 하위 문서가 있는 상태에서 삭제할 경우에 대한 처리는 추후 고도화 필요
-        wikiPageRepository.deleteById(id);
+        trashService.delete(TargetType.PAGE, id);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 }

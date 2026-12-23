@@ -8,6 +8,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
 import com.note.domain.Work;
 import com.note.repository.WorkRepository;
+import com.note.snapshot.HistoryService;
+import com.note.snapshot.TargetType;
+import com.note.snapshot.TrashService;
 import com.note.util.WorkSummary;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,6 +22,12 @@ public class WorkController {
 
     @Autowired
     private WorkRepository workRepository;
+
+    @Autowired
+    private TrashService trashService;
+
+    @Autowired
+    private HistoryService historyService;
 
     // 1. 시스템에 등록된 모든 작품 목록을 가져옵니다. (제작자, 분류 자동완성 힌트용 자원 수집)
     @GetMapping
@@ -59,6 +68,7 @@ public class WorkController {
     public ResponseEntity<?> updateWork(@PathVariable @NonNull Long id, @RequestBody @NonNull Work work) {
         log.info("[WorkController] 기존 작품 설정 수정 갱신 요청 접수. 타겟 ID: {}", id);
         Work workEntity = workRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("타겟 부재"));
+        historyService.beforeEdit(TargetType.WORK, id, work.getDescription());
         
         workEntity.setTitle(work.getTitle());
         workEntity.setGenre(work.getGenre());
@@ -72,13 +82,13 @@ public class WorkController {
         return new ResponseEntity<>(updatedWork, HttpStatus.OK);
     }
 
-    // 5. 단일 작품 데이터를 데이터베이스에서 영구 삭제합니다.
+    // 5. 작품을 캐릭터, 하위 문서와 함께 휴지통으로 옮깁니다.
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteWork(@PathVariable @NonNull Long id) {
-        log.info("[WorkController] 작품 영구 삭제 요청 접수. 타겟 ID: {}", id);
+        log.info("[WorkController] 작품 삭제 요청 접수. 타겟 ID: {}", id);
         
         try {
-            workRepository.deleteById(id);
+            trashService.delete(TargetType.WORK, id);
             log.info("[WorkController] 데이터베이스 작품 삭제 완료. ID: {}", id);
             return new ResponseEntity<>(HttpStatus.OK);
         } catch (Exception e) {
