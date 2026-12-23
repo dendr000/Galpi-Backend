@@ -37,8 +37,8 @@ public class Work {
     private String url;
     private String status;
     
-    // 4. 내용이 길 수 있는 소개글은 TEXT 타입으로 지정
-    @Column(columnDefinition = "TEXT")
+    // 4. 내용이 길 수 있는 소개글은 MEDIUMTEXT(약 16MB) 타입으로 지정
+    @Column(columnDefinition = "MEDIUMTEXT")
     private String description;
     
     public Work() {

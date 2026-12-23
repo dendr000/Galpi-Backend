@@ -33,7 +33,7 @@ public class WikiPage {
     private String title;
 
     // 문서 본문 (마크다운 텍스트)
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "MEDIUMTEXT")
     private String content;
 
     // 같은 계층 내에서의 정렬 순서
