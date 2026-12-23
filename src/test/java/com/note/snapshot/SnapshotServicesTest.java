@@ -29,11 +29,11 @@ class SnapshotServicesTest {
     void setUp() {
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1"));
-        jdbc.execute("create table tb_work (work_id bigint auto_increment primary key, title varchar(255) not null, check_date varchar(255), creator varchar(255), genre varchar(255), rating varchar(255), url varchar(255), status varchar(255), description clob)");
+        jdbc.execute("create table tb_work (work_id bigint auto_increment primary key, title varchar(255) not null, check_date varchar(255), creator varchar(255), genre varchar(255), rating varchar(255), url varchar(255), status varchar(255), description clob, meta clob)");
         jdbc.execute("create table tb_character (char_id bigint auto_increment primary key, work_id bigint not null, name varchar(255) not null, age varchar(255), birthday varchar(255), gender varchar(255), species varchar(255), image_code varchar(255), dynamic_properties clob, foreign key (work_id) references tb_work(work_id) on delete cascade)");
         jdbc.execute("create table tb_wiki_page (page_id bigint auto_increment primary key, work_id bigint not null, parent_id bigint, title varchar(255) not null, content clob, order_num int)");
         jdbc.execute("create table tb_snapshot (snapshot_id bigint auto_increment primary key, kind varchar(10), target_type varchar(20), target_id bigint, work_id bigint, title varchar(255), summary varchar(255), data clob, created_at timestamp)");
-        jdbc.update("insert into tb_work (work_id, title, genre, description) values (7, '가짜 작품', '무협', '본문')");
+        jdbc.update("insert into tb_work (work_id, title, genre, description, meta) values (7, '가짜 작품', '무협', '본문', '{\"alias\":\"가\"}')");
         jdbc.update("insert into tb_character (char_id, work_id, name, dynamic_properties) values (70, 7, '홍길동', '{\"소속\":\"활빈당\"}')");
         jdbc.update("insert into tb_wiki_page (page_id, work_id, parent_id, title, content, order_num) values (1, 7, null, '위', 'a', 0), (2, 7, 1, '가운데', 'b', 3), (3, 7, 2, '아래', 'c', 0)");
         RowStore rows = new RowStore(jdbc);
@@ -214,5 +214,34 @@ class SnapshotServicesTest {
     void historyFailureIsNotFatal() {
         jdbc.execute("drop table tb_snapshot");
         history.beforeEdit(TargetType.PAGE, 1, "x");
+    }
+
+    private String work(String column) {
+        return jdbc.queryForObject("select " + column + " from tb_work where work_id = 7", String.class);
+    }
+
+    @Test
+    @DisplayName("이력으로 되돌리면 작품 설정도 함께 돌아온다")
+    void restoresMeta() {
+        history.record(TargetType.WORK, 7, "x", T0, false);
+        jdbc.update("update tb_work set description = '새 글', meta = '{}'");
+        history.restore(history.list(TargetType.WORK, 7).get(0).id());
+        assertThat(work("description")).isEqualTo("본문");
+        assertThat(work("meta")).isEqualTo("{\"alias\":\"가\"}");
+    }
+
+    @Test
+    @DisplayName("설정이 본문에 있던 때 보관한 작품도 설정과 본문을 나누어 되살린다")
+    void restoresOldShape() {
+        jdbc.update("update tb_work set description = ?, meta = null", "[META_DATA:{\"alias\":\"옛\"}]\n옛 글");
+        history.record(TargetType.WORK, 7, "x", T0, false);
+        trash.delete(TargetType.WORK, 7);
+        trash.restore(onlyTrashId());
+        assertThat(work("meta")).isEqualTo("{\"alias\":\"옛\"}");
+        assertThat(work("description")).isEqualTo("옛 글");
+        jdbc.update("update tb_work set description = '새 글', meta = '{}'");
+        history.restore(history.list(TargetType.WORK, 7).get(0).id());
+        assertThat(work("meta")).isEqualTo("{\"alias\":\"옛\"}");
+        assertThat(work("description")).isEqualTo("옛 글");
     }
 }

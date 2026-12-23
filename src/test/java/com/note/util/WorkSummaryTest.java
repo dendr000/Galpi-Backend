@@ -43,11 +43,19 @@ class WorkSummaryTest {
     @Test
     @DisplayName("복사본을 돌려주고 원본 엔티티의 본문은 그대로 둔다")
     void copyLeavesOriginalUntouched() {
-        Work original = new Work(1L, "제목", "2026-01-01", "작가", "무협", "5", "u", "진행 중", "[META_DATA:{}]\n본문");
+        Work original = new Work(1L, "제목", "2026-01-01", "작가", "무협", "5", "u", "진행 중", "[META_DATA:{}]\n본문", null);
         Work light = WorkSummary.of(original);
         assertThat(light).isNotSameAs(original);
         assertThat(light.getDescription()).isEqualTo("[META_DATA:{}]");
         assertThat(light.getTitle()).isEqualTo("제목");
         assertThat(original.getDescription()).isEqualTo("[META_DATA:{}]\n본문");
+    }
+
+    @Test
+    @DisplayName("설정이 meta 칸에 있으면 본문은 통째로 빼고 설정은 남긴다")
+    void metaColumn() {
+        Work light = WorkSummary.of(new Work(1L, "제목", null, null, null, null, null, null, "긴 본문", "{\"alias\":\"가\"}"));
+        assertThat(light.getDescription()).isEmpty();
+        assertThat(light.getMeta()).isEqualTo("{\"alias\":\"가\"}");
     }
 }

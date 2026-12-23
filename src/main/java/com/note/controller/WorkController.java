@@ -6,12 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import com.note.domain.Work;
 import com.note.repository.WorkRepository;
 import com.note.snapshot.HistoryService;
 import com.note.snapshot.TargetType;
 import com.note.snapshot.TrashService;
 import com.note.util.WorkSummary;
+import com.note.work.WorkMeta;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -38,7 +40,7 @@ public class WorkController {
         return new ResponseEntity<>(works, HttpStatus.OK);
     }
 
-    // 1-1. 목록 화면용 가벼운 목록. description 은 META 줄만 남기고 본문은 뺀다(작품이 많아져도 응답이 작다).
+    // 1-1. 목록 화면용 가벼운 목록. 설정(meta)은 남기고 본문은 뺀다(작품이 많아져도 응답이 작다).
     // 본문이 필요하면 단건 조회(/{id})를 쓴다. 이 목록의 항목을 그대로 PUT 으로 되돌려 보내면 본문이 지워진다.
     @GetMapping("/summary")
     public ResponseEntity<?> getWorkSummaries() {
@@ -58,6 +60,7 @@ public class WorkController {
     @PostMapping
     public ResponseEntity<?> saveWork(@RequestBody @NonNull Work work) {
         log.info("[WorkController] 신규 작품 문서 생성 인서트 요청 수신 완료. 페이로드: {}", work);
+        moveInlineMeta(work);
         Work savedWork = workRepository.save(work);
         log.info("[WorkController] 데이터베이스 영구 저장 성공. 할당된 ID: {}", savedWork.getId());
         return new ResponseEntity<>(savedWork, HttpStatus.CREATED);
@@ -68,7 +71,13 @@ public class WorkController {
     public ResponseEntity<?> updateWork(@PathVariable @NonNull Long id, @RequestBody @NonNull Work work) {
         log.info("[WorkController] 기존 작품 설정 수정 갱신 요청 접수. 타겟 ID: {}", id);
         Work workEntity = workRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("타겟 부재"));
-        historyService.beforeEdit(TargetType.WORK, id, work.getDescription());
+        if (work.getMeta() == null && workEntity.getMeta() != null && WorkMeta.startsWithMeta(work.getDescription())) {
+            // 예전 화면은 meta 칸을 몰라 빈 설정을 본문에 붙여 보낸다. 받으면 있던 설정이 지워진다.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "예전 화면입니다. 새로고침한 뒤 다시 저장하세요.");
+        }
+        moveInlineMeta(work);
+        String newMeta = work.getMeta() == null ? workEntity.getMeta() : work.getMeta();
+        historyService.beforeEdit(TargetType.WORK, id, HistoryService.joinText(work.getDescription(), newMeta));
         
         workEntity.setTitle(work.getTitle());
         workEntity.setGenre(work.getGenre());
@@ -76,10 +85,19 @@ public class WorkController {
         workEntity.setStatus(work.getStatus());
         workEntity.setCheckDate(work.getCheckDate());
         workEntity.setDescription(work.getDescription());
+        workEntity.setMeta(newMeta);
         
         Work updatedWork = workRepository.save(workEntity);
         log.info("[WorkController] 데이터베이스 오버라이딩 성공. 최종 상태 데이터 반환");
         return new ResponseEntity<>(updatedWork, HttpStatus.OK);
+    }
+
+    private static void moveInlineMeta(Work work) {
+        if (work.getMeta() != null || !WorkMeta.startsWithMeta(work.getDescription())) return;
+        WorkMeta.split(work.getDescription()).ifPresent(p -> {
+            work.setMeta(p.meta());
+            work.setDescription(p.body());
+        });
     }
 
     // 5. 작품을 캐릭터, 하위 문서와 함께 휴지통으로 옮깁니다.

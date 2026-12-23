@@ -56,7 +56,8 @@ CREATE TABLE `tb_work` (
   `rating` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `url` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `description` text COLLATE utf8mb4_unicode_ci COMMENT ''작품 소개 및 줄거리'',
+  `description` mediumtext COLLATE utf8mb4_unicode_ci COMMENT ''작품 소개 및 줄거리'',
+  `meta` mediumtext COLLATE utf8mb4_unicode_ci COMMENT ''작품 설정(JSON)'',
   PRIMARY KEY (`work_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT=''작품 기본 정보 테이블'';
 

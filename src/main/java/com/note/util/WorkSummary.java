@@ -2,7 +2,7 @@ package com.note.util;
 
 import com.note.domain.Work;
 
-// 작품 목록용 가벼운 복사본을 만든다. description 은 맨 앞 META 줄만 남기고 본문은 뺀다.
+// 작품 목록용 가벼운 복사본을 만든다. 본문은 빼고 설정(meta)은 남긴다. 아직 meta 칸으로 옮기지 못한 작품은 본문의 META 줄만 남긴다.
 // 반드시 새 객체를 돌려준다 - DB 에서 읽은 엔티티를 직접 고치면 요청이 끝날 때 DB 에 반영될 수 있다.
 public final class WorkSummary {
 
@@ -34,6 +34,7 @@ public final class WorkSummary {
     public static Work of(Work work) {
         return new Work(
                 work.getId(), work.getTitle(), work.getCheckDate(), work.getCreator(), work.getGenre(),
-                work.getRating(), work.getUrl(), work.getStatus(), metaOnly(work.getDescription()));
+                work.getRating(), work.getUrl(), work.getStatus(),
+                work.getMeta() == null ? metaOnly(work.getDescription()) : "", work.getMeta());
     }
 }

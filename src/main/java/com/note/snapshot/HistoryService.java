@@ -1,6 +1,7 @@
 // Copyright (c) dendr000. MIT License.
 package com.note.snapshot;
 
+import com.note.work.WorkMeta;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -9,10 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // 수정 이력: 저장으로 덮어쓰기 직전의 내용을 남긴다.
 @Service
@@ -43,7 +47,7 @@ public class HistoryService {
     void record(TargetType type, long id, String newText, LocalDateTime now, boolean always) {
         Map<String, Object> row = rows.find(type, id);
         if (row == null) return;
-        String oldText = row.get(type.textColumn) == null ? "" : String.valueOf(row.get(type.textColumn));
+        String oldText = joinText(type.textColumns.stream().map(row::get).toArray());
 
         List<SnapshotStore.Entry> past = store.history(type, id);
         if (!past.isEmpty()) {
@@ -80,7 +84,13 @@ public class HistoryService {
     }
 
     private Map<String, Object> rowOf(SnapshotStore.Entry entry) {
-        return store.fromJson(store.data(entry.id())).get(entry.type()).get(0);
+        Map<String, Object> row = store.fromJson(store.data(entry.id())).get(entry.type()).get(0);
+        if (entry.type() == TargetType.WORK) WorkMeta.upgradeRow(row);
+        return row;
+    }
+
+    public static String joinText(Object... parts) {
+        return Arrays.stream(parts).filter(Objects::nonNull).map(String::valueOf).collect(Collectors.joining());
     }
 
     // 글이 절반 아래로 줄어드는 저장은 실수일 수 있어 간격과 상관없이 남긴다

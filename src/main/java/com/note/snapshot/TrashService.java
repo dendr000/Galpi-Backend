@@ -1,6 +1,7 @@
 // Copyright (c) dendr000. MIT License.
 package com.note.snapshot;
 
+import com.note.work.WorkMeta;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,7 @@ public class TrashService {
         }
         for (TargetType t : TargetType.values()) { // 작품, 캐릭터, 문서 순서
             for (Map<String, Object> row : bundle.getOrDefault(t, List.of())) {
+                if (t == TargetType.WORK) WorkMeta.upgradeRow(row);
                 long id = ((Number) row.get(t.idColumn)).longValue();
                 if (rows.exists(t, id)) throw new SnapshotException("같은 번호의 자료가 이미 있어 되살리지 않았습니다.");
                 rows.insert(t, entry.type() == TargetType.PAGE && id == entry.targetId() ? attachToExistingParent(row) : row);
